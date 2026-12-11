@@ -18,6 +18,11 @@ import {
   concluirDownload,
   falharDownload,
 } from "../downloadStorage";
+import {
+  baixarInstagram,
+  observarProgressoInstagram,
+} from "../utils/instagram";
+
 export default function NavegadorScreen() {
   const router = useRouter();
   const recebido = useRef(false);
@@ -61,20 +66,29 @@ export default function NavegadorScreen() {
     }
   })();
   const redeDireta = !!plataforma;
-  const usarFastDL = plataforma?.nome === "Instagram";
+  const instagramVideo = plataforma?.nome === "Instagram";
   const story =
     plataforma?.nome === "Instagram" &&
-    (() => { try { return new URL(endereco).pathname.startsWith("/stories/"); } catch { return false; } })();
+    (() => {
+      try {
+        return new URL(endereco).pathname.startsWith("/stories/");
+      } catch {
+        return false;
+      }
+    })();
   const [tipoDetectado, setTipoDetectado] = useState<"video" | "foto">("video");
   const [videoDetectado, setVideoDetectado] = useState<string | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!recebido.current) {
-        setMostrarSite(true);
-      }
-    }, usarFastDL ? 60000 : 20000);
+    const timer = setTimeout(
+      () => {
+        if (!recebido.current) {
+          setMostrarSite(true);
+        }
+      },
+      20000,
+    );
     return () => clearTimeout(timer);
-  }, [usarFastDL]);
+  }, []);
   const scriptTikTok = `
     (function() {
       if (window.location.origin !== "https://ssstik.io") {
@@ -148,60 +162,6 @@ export default function NavegadorScreen() {
     })();
     true;
   `;
-  const scriptFastDL = `
-    (function() {
-      if (!['fastdl.app','www.fastdl.app'].includes(location.hostname)) return;
-      if (window.fastDLIniciado) return;
-      window.fastDLIniciado = true;
-      const link = ${JSON.stringify(endereco.trim())};
-      let tentativas = 0, preenchido = false, enviado = false;
-      const visivel = e => e.getClientRects().length > 0;
-      const texto = e => (e.textContent || e.value || '').trim().toLowerCase();
-      function enviar(valor) {
-        if (!valor || enviado) return false;
-        try {
-          const u = new URL(valor, location.href);
-          if (u.protocol !== 'https:' || !['fastdl.app','cdninstagram.com','fbcdn.net'].some(d => u.hostname === d || u.hostname.endsWith('.' + d))) return false;
-          enviado = true;
-          window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'video',url:u.href}));
-          return true;
-        } catch (_) { return false; }
-      }
-      const timer = setInterval(function() {
-        tentativas++;
-        const resultado = Array.from(document.querySelectorAll('h1,h2,h3,h4')).some(e => /resultado da pesquisa|search result/i.test(texto(e)));
-        if (resultado) {
-          const links = Array.from(document.querySelectorAll('a[href]')).filter(e => visivel(e) && ['baixar','download'].includes(texto(e)));
-          for (const a of links) {
-            const href = a.getAttribute('href');
-            if (href && !href.startsWith('#') && enviar(a.href)) break;
-          }
-          if (!enviado) for (const v of document.querySelectorAll('video')) {
-            if (enviar(v.currentSrc || v.src)) break;
-            for (const source of v.querySelectorAll('source[src]')) if (enviar(source.src)) break;
-          }
-        } else if (!preenchido && tentativas >= 5 && document.readyState === 'complete') {
-          const campo = Array.from(document.querySelectorAll('#search-form-input, input[type="url"], input[type="text"]')).find(visivel);
-          const form = campo && campo.closest('form');
-          const botoes = Array.from((form || document).querySelectorAll('button, input[type="submit"]'));
-          const botao = botoes.find(e => visivel(e) && (['baixar','download'].includes(texto(e)) || e.type === 'submit'));
-          if (campo && botao) {
-            preenchido = true;
-            campo.focus();
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(campo,link);
-            campo.dispatchEvent(new Event('input',{bubbles:true}));
-            campo.dispatchEvent(new Event('change',{bubbles:true}));
-            setTimeout(function(){ if (campo.value === link && !botao.disabled) botao.click(); },1200);
-          }
-        }
-        if (enviado || tentativas >= 120) {
-          clearInterval(timer);
-          if (!enviado) window.ReactNativeWebView.postMessage(JSON.stringify({tipo:'verificacao'}));
-        }
-      },500);
-    })();
-    true;
-  `;
   const scriptRedeSocial = `
     (function() {
       const dominios = ${JSON.stringify(plataforma?.dominios ?? [])};
@@ -263,8 +223,7 @@ export default function NavegadorScreen() {
       return (
         u.protocol === "https:" &&
         !!plataforma &&
-        (pertence(u.hostname, plataforma.cdns) ||
-          (usarFastDL && pertence(u.hostname, ["fastdl.app"])))
+        pertence(u.hostname, plataforma.cdns)
       );
     } catch {
       return false;
@@ -289,6 +248,47 @@ export default function NavegadorScreen() {
       console.log("ERRO AO SALVAR NA GALERIA:", erro);
     }
   }
+
+  async function baixarInstagramAutenticado() {
+    if (recebido.current) return;
+
+    recebido.current = true;
+
+    const nome = `Instagram_${Date.now()}.mp4`;
+    const id = iniciarDownload(nome);
+
+    let removerOuvinte: (() => void) | undefined;
+
+    try {
+      removerOuvinte = observarProgressoInstagram((evento) => {
+        if (evento.nome === nome) {
+          atualizarDownload(id, {
+            progresso: Math.min(99, Math.round(evento.progresso)),
+          });
+        }
+      });
+
+      router.replace("/(tabs)/downloads");
+
+      const resultado = await baixarInstagram(endereco, nome);
+
+      concluirDownload(id, resultado.uri, resultado.tamanho);
+
+      await salvarNaGaleria(resultado.uri);
+    } catch (erro) {
+      recebido.current = false;
+
+      falharDownload(
+        id,
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível baixar o vídeo do Instagram.",
+      );
+    } finally {
+      removerOuvinte?.();
+    }
+  }
+
   async function receberMensagem(mensagem: string) {
     let downloadId: string | null = null;
     let destino: string | null = null;
@@ -401,43 +401,21 @@ export default function NavegadorScreen() {
       <View style={styles.browserContainer}>
         <WebView
           source={{
-            uri: usarFastDL
-              ? "https://fastdl.app/pt"
-              : redeDireta
-                ? endereco
-                : "https://ssstik.io/",
+            uri: redeDireta ? endereco : "https://ssstik.io/",
           }}
           style={styles.webview}
           javaScriptEnabled
           domStorageEnabled
+          sharedCookiesEnabled={true}
+          thirdPartyCookiesEnabled={true}
+          incognito={false}
           startInLoadingState
           allowsInlineMediaPlayback
           onLoadStart={() => {
             if (redeDireta) setVideoDetectado(null);
           }}
-          injectedJavaScript={
-            usarFastDL
-              ? scriptFastDL
-              : redeDireta
-                ? scriptRedeSocial
-                : scriptTikTok
-          }
+          injectedJavaScript={redeDireta ? scriptRedeSocial : scriptTikTok}
           onShouldStartLoadWithRequest={(request) => {
-            if (usarFastDL) {
-              try {
-                const url = new URL(request.url);
-                if (urlVideoValida(url.href) && url.pathname.toLowerCase().endsWith(".mp4")) {
-                  void receberMensagem(JSON.stringify({ tipo: "video", url: url.href }));
-                  return false;
-                }
-                return (
-                  url.protocol === "https:" &&
-                  pertence(url.hostname, ["fastdl.app"])
-                );
-              } catch {
-                return false;
-              }
-            }
             if (!redeDireta) return true;
             try {
               const u = new URL(request.url);
@@ -454,7 +432,27 @@ export default function NavegadorScreen() {
             void receberMensagem(event.nativeEvent.data);
           }}
         />
-        {redeDireta && !usarFastDL && (
+        {instagramVideo && !story && (
+          <View style={{ padding: 12, backgroundColor: "#E6F4FE" }}>
+            <Text style={styles.processingText}>
+              Entre na sua conta do Instagram, se solicitado. Depois, toque em Baixar vídeo.
+            </Text>
+            <Pressable
+              style={[styles.manualButton, { marginTop: 8 }]}
+              onPress={() => {
+                if (videoDetectado) {
+                  void receberMensagem(JSON.stringify({ tipo: "video", url: videoDetectado }));
+                } else {
+                  void baixarInstagramAutenticado();
+                }
+              }}
+            >
+              <Ionicons name="download-outline" size={22} color="#075985" />
+              <Text style={styles.manualText}>Baixar vídeo</Text>
+            </Pressable>
+          </View>
+        )}
+        {redeDireta && (!instagramVideo || story) && (
           <View style={{ padding: 12, backgroundColor: "#E6F4FE" }}>
             <Text style={styles.processingText}>
               {videoDetectado
@@ -488,7 +486,7 @@ export default function NavegadorScreen() {
             </Pressable>
           </View>
         )}
-        {(!redeDireta || usarFastDL) && !mostrarSite && (
+        {!redeDireta && !mostrarSite && (
           <View style={styles.processingScreen}>
             <View style={styles.processingCard}>
               <Ionicons

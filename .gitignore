@@ -40,4 +40,10 @@ example
 
 # generated native folders
 /ios
-/android
+
+# Android
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties

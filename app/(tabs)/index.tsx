@@ -15,6 +15,19 @@ import {
 } from "react-native";
 import AlertaPersonalizado from "../../components/AlertaPersonalizado";
 import { useShareIntentContext } from "expo-share-intent";
+import {
+  baixarInstagram,
+  observarProgressoInstagram,
+} from "../../utils/instagram";
+
+import {
+  iniciarDownload,
+  atualizarDownload,
+  concluirDownload,
+  falharDownload,
+} from "../../downloadStorage";
+
+import * as MediaLibrary from "expo-media-library/legacy";
 
 const BLUE = "#075985";
 const DARK = "#183B56";
@@ -124,6 +137,57 @@ export default function HomeScreen() {
           "Somente Wi-Fi",
           "Conecte-se a uma rede Wi-Fi ou desative essa opção nos Ajustes.",
         );
+        return;
+      }
+
+      if (plataforma.nome === "Instagram") {
+        const nome = `Instagram_${Date.now()}.mp4`;
+        const id = iniciarDownload(nome);
+
+        let removerOuvinte: (() => void) | undefined;
+
+        try {
+          removerOuvinte = observarProgressoInstagram((evento) => {
+            if (evento.nome === nome) {
+              atualizarDownload(id, {
+                progresso: Math.min(99, Math.round(evento.progresso)),
+              });
+            }
+          });
+
+          router.push("/(tabs)/downloads");
+
+          const resultado = await baixarInstagram(endereco, nome);
+
+          concluirDownload(id, resultado.uri, resultado.tamanho);
+
+          try {
+            const salvarGaleria = await AsyncStorage.getItem(
+              "@TikDownload:salvarGaleria",
+            );
+
+            if (salvarGaleria !== "false") {
+              const permissao =
+                await MediaLibrary.requestPermissionsAsync(true);
+
+              if (permissao.granted) {
+                await MediaLibrary.saveToLibraryAsync(resultado.uri);
+              }
+            }
+          } catch (erro) {
+            console.log("ERRO AO SALVAR NA GALERIA:", erro);
+          }
+        } catch (erro) {
+          falharDownload(
+            id,
+            erro instanceof Error
+              ? erro.message
+              : "Não foi possível baixar o vídeo.",
+          );
+        } finally {
+          removerOuvinte?.();
+        }
+
         return;
       }
 

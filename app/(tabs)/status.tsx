@@ -56,10 +56,21 @@ export default function StatusScreen() {
   function abrirStory() {
     try {
       const url = new URL(linkStory.trim());
-      if (url.protocol !== "https:" || !(url.hostname === "instagram.com" || url.hostname.endsWith(".instagram.com")) || !url.pathname.startsWith("/stories/")) throw new Error();
+      if (
+        url.protocol !== "https:" ||
+        !(
+          url.hostname === "instagram.com" ||
+          url.hostname.endsWith(".instagram.com")
+        ) ||
+        !url.pathname.startsWith("/stories/")
+      )
+        throw new Error();
       router.push({ pathname: "/navegador", params: { link: url.href } });
     } catch {
-      setAlerta({ titulo: "Link inválido", mensagem: "Cole um link de Story do Instagram." });
+      setAlerta({
+        titulo: "Link inválido",
+        mensagem: "Cole um link de Story do Instagram.",
+      });
     }
   }
 
@@ -204,137 +215,174 @@ export default function StatusScreen() {
         style={styles.headerIcon}
       />
       <Text style={styles.title}>Status</Text>
-      <Text style={styles.subtitle}>Salve fotos e vídeos das redes sociais</Text>
+      <Text style={styles.subtitle}>
+        Salve fotos e vídeos das redes sociais
+      </Text>
       <View style={styles.filters}>
         {(["WhatsApp", "Instagram"] as const).map((r) => (
-          <Pressable key={r} onPress={() => setRede(r)} style={[styles.filter, rede === r && styles.filterActive, { flexDirection: "row", justifyContent: "center", gap: 6 }]}>
-            <Ionicons name={r === "WhatsApp" ? "logo-whatsapp" : "logo-instagram"} size={22} color={rede === r ? "#FFF" : "#075985"} />
-            <Text style={[styles.filterText, rede === r && { color: "#FFF" }]}>{r}</Text>
+          <Pressable
+            key={r}
+            onPress={() => setRede(r)}
+            style={[
+              styles.filter,
+              rede === r && styles.filterActive,
+              { flexDirection: "row", justifyContent: "center", gap: 6 },
+            ]}
+          >
+            <Ionicons
+              name={r === "WhatsApp" ? "logo-whatsapp" : "logo-instagram"}
+              size={22}
+              color={rede === r ? "#FFF" : "#075985"}
+            />
+            <Text style={[styles.filterText, rede === r && { color: "#FFF" }]}>
+              {r}
+            </Text>
           </Pressable>
         ))}
       </View>
       {rede === "Instagram" ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Stories do Instagram</Text>
-          <Text style={styles.description}>Cole o link de um Story autorizado para visualizar e tentar salvar a mídia.</Text>
-          <TextInput value={linkStory} onChangeText={setLinkStory} placeholder="Cole o link do Story" placeholderTextColor="#64748B" autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.storyInput} />
+          <Text style={styles.description}>
+            Cole o link de um Story autorizado para visualizar e tentar salvar a
+            mídia.
+          </Text>
+          <TextInput
+            value={linkStory}
+            onChangeText={setLinkStory}
+            placeholder="Cole o link do Story"
+            placeholderTextColor="#64748B"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={styles.storyInput}
+          />
           <Pressable style={styles.button} onPress={abrirStory}>
             <Ionicons name="eye-outline" size={20} color="#FFF" />
             <Text style={styles.buttonText}>Visualizar Story</Text>
           </Pressable>
         </View>
-      ) : (<>
-
-      <View style={styles.card}>
-        <View style={styles.row}>
-          <Ionicons name="folder-open-outline" size={24} color="#075985" />
-          <Text style={styles.cardTitle}>Status do WhatsApp</Text>
-        </View>
-        <Text style={styles.description}>{mensagem}</Text>
-        <View style={styles.row}>
-          <Pressable
-            disabled={ocupado}
-            style={[styles.button, { flex: 1 }]}
-            onPress={() => carregar(!pasta)}
-          >
-            {ocupado ? (
-              <ActivityIndicator color="#FFF" />
-            ) : (
-              <Ionicons
-                name={pasta ? "refresh" : "folder-outline"}
-                size={19}
-                color="#FFF"
-              />
-            )}
-            <Text style={styles.buttonText}>
-              {pasta ? "Atualizar" : "Acessar Status"}
-            </Text>
-          </Pressable>
-          {pasta && (
-            <Pressable
-              disabled={ocupado}
-              style={styles.folderButton}
-              onPress={() => carregar(true)}
-              accessibilityLabel="Alterar pasta"
-            >
-              <Ionicons name="folder-open-outline" size={23} color="#075985" />
-            </Pressable>
-          )}
-        </View>
-      </View>
-      <View style={styles.filters}>
-        {(["Fotos", "Vídeos"] as Filtro[]).map((f) => (
-          <Pressable
-            key={f}
-            onPress={() => setFiltro(f)}
-            style={[styles.filter, filtro === f && styles.filterActive]}
-          >
-            <Text
-              style={[styles.filterText, filtro === f && { color: "#FFF" }]}
-            >
-              {f}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={{ paddingBottom: 10 }}
-        data={lista}
-        keyExtractor={(m) => m.uri}
-        numColumns={2}
-        columnWrapperStyle={{ gap: 10 }}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={6}
-        maxToRenderPerBatch={4}
-        windowSize={3}
-        renderItem={({ item }) => (
-          <View style={styles.mediaCard}>
-            <Pressable
-              onPress={() => setSelecionado(item)}
-              style={styles.mediaBox}
-            >
-              {item.video ? (
-                <VideoStatus uri={item.uri} />
-              ) : (
-                <Image
-                  source={{ uri: item.uri }}
-                  style={styles.thumbnail}
-                  resizeMode="cover"
-                />
-              )}
-              {item.video && (
-                <View style={styles.play}>
-                  <Ionicons name="play-circle" size={36} color="#FFF" />
-                </View>
-              )}
-            </Pressable>
-            <View style={styles.actions}>
+      ) : (
+        <>
+          <View style={styles.card}>
+            <View style={styles.row}>
+              <Ionicons name="folder-open-outline" size={24} color="#075985" />
+              <Text style={styles.cardTitle}>Status do WhatsApp</Text>
+            </View>
+            <Text style={styles.description}>{mensagem}</Text>
+            <View style={styles.row}>
               <Pressable
                 disabled={ocupado}
-                style={styles.action}
-                onPress={() => executar(item, "salvar")}
+                style={[styles.button, { flex: 1 }]}
+                onPress={() => carregar(!pasta)}
               >
-                <Ionicons name="download-outline" size={20} color="#075985" />
-                <Text style={styles.actionText}>Salvar</Text>
+                {ocupado ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <Ionicons
+                    name={pasta ? "refresh" : "folder-outline"}
+                    size={19}
+                    color="#FFF"
+                  />
+                )}
+                <Text style={styles.buttonText}>
+                  {pasta ? "Atualizar" : "Acessar Status"}
+                </Text>
               </Pressable>
-              <Pressable
-                disabled={ocupado}
-                style={styles.action}
-                onPress={() => executar(item, "compartilhar")}
-              >
-                <Ionicons
-                  name="share-social-outline"
-                  size={20}
-                  color="#075985"
-                />
-                <Text style={styles.actionText}>Enviar</Text>
-              </Pressable>
+              {pasta && (
+                <Pressable
+                  disabled={ocupado}
+                  style={styles.folderButton}
+                  onPress={() => carregar(true)}
+                  accessibilityLabel="Alterar pasta"
+                >
+                  <Ionicons
+                    name="folder-open-outline"
+                    size={23}
+                    color="#075985"
+                  />
+                </Pressable>
+              )}
             </View>
           </View>
-        )}
-      />
-      </>)}
+          <View style={styles.filters}>
+            {(["Fotos", "Vídeos"] as Filtro[]).map((f) => (
+              <Pressable
+                key={f}
+                onPress={() => setFiltro(f)}
+                style={[styles.filter, filtro === f && styles.filterActive]}
+              >
+                <Text
+                  style={[styles.filterText, filtro === f && { color: "#FFF" }]}
+                >
+                  {f}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <FlatList
+            style={styles.list}
+            contentContainerStyle={{ paddingBottom: 85 }}
+            data={lista}
+            keyExtractor={(m) => m.uri}
+            numColumns={2}
+            columnWrapperStyle={{ gap: 10 }}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={6}
+            maxToRenderPerBatch={4}
+            windowSize={3}
+            renderItem={({ item }) => (
+              <View style={styles.mediaCard}>
+                <Pressable
+                  onPress={() => setSelecionado(item)}
+                  style={styles.mediaBox}
+                >
+                  {item.video ? (
+                    <VideoStatus uri={item.uri} />
+                  ) : (
+                    <Image
+                      source={{ uri: item.uri }}
+                      style={styles.thumbnail}
+                      resizeMode="cover"
+                    />
+                  )}
+                  {item.video && (
+                    <View style={styles.play}>
+                      <Ionicons name="play-circle" size={36} color="#FFF" />
+                    </View>
+                  )}
+                </Pressable>
+                <View style={styles.actions}>
+                  <Pressable
+                    disabled={ocupado}
+                    style={styles.action}
+                    onPress={() => executar(item, "salvar")}
+                  >
+                    <Ionicons
+                      name="download-outline"
+                      size={20}
+                      color="#075985"
+                    />
+                    <Text style={styles.actionText}>Salvar</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={ocupado}
+                    style={styles.action}
+                    onPress={() => executar(item, "compartilhar")}
+                  >
+                    <Ionicons
+                      name="share-social-outline"
+                      size={20}
+                      color="#075985"
+                    />
+                    <Text style={styles.actionText}>Enviar</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+          />
+        </>
+      )}
       <Modal
         visible={selecionado !== null}
         animationType="fade"
@@ -398,8 +446,23 @@ export default function StatusScreen() {
   );
 }
 const styles = StyleSheet.create({
-  storyInput: { borderWidth: 1, borderColor: "#91B5CA", borderRadius: 12, padding: 12, marginBottom: 12, fontFamily: "Poppins_400Regular", fontSize: 12, color: "#183B56", backgroundColor: "rgba(255,255,255,0.45)" },
-  container: { flex: 1, paddingTop: 45, paddingHorizontal: 14 },
+  storyInput: {
+    borderWidth: 1,
+    borderColor: "#91B5CA",
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 12,
+    color: "#183B56",
+    backgroundColor: "rgba(255,255,255,0.45)",
+  },
+container: {
+  flex: 1,
+  paddingTop: 45,
+  paddingHorizontal: 14,
+  paddingBottom: 70,
+},
   headerIcon: { alignSelf: "center", marginBottom: 10 },
   title: {
     fontFamily: "Poppins_700Bold",
@@ -415,7 +478,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#475569",
     textAlign: "center",
-    marginBottom: 22,
+    marginBottom: 12,
   },
   card: {
     backgroundColor: "rgba(255,255,255,0.45)",
@@ -474,7 +537,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#183B56",
   },
-  list: { flex: 1, marginBottom: 70 },
+  list: {
+    flex: 1,
+  },
   mediaCard: {
     flex: 1,
     maxWidth: "50%",
@@ -485,12 +550,12 @@ const styles = StyleSheet.create({
     padding: 6,
     marginBottom: 10,
   },
-  mediaBox: {
-    aspectRatio: 1,
-    borderRadius: 11,
-    overflow: "hidden",
-    backgroundColor: "#DCE7EF",
-  },
+mediaBox: {
+  aspectRatio: 1.52,
+  borderRadius: 11,
+  overflow: "hidden",
+  backgroundColor: "#DCE7EF",
+},
   thumbnail: { width: "100%", height: "100%" },
   play: {
     position: "absolute",
